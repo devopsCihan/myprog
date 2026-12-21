@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cihan Workout Tracker v7 (Hypertrophy Block)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #090D14;
+      color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-emerald-500/30 pb-28">
+
+  <!-- Üst Başlık ve Gün Sekmeleri -->
+  <header class="sticky top-0 z-30 bg-[#090D14]/95 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-xl mx-auto px-4 pt-3.5 pb-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h1 class="text-base font-extrabold tracking-tight text-white">Hypertrophy &amp; Tennis Split (v7)</h1>
+        <span id="block-countdown" class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 font-mono text-[11px] font-semibold text-emerald-400">
+          1 Mart 2027 Kalori Açığı Fazına Kalan: -- Hafta -- Gün
+        </span>
+      </div>
+
+      <!-- 7 Günlük Yatay Sekme Çubuğu -->
+      <nav id="day-tabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-3 pb-0.5"></nav>
+    </div>
+  </header>
+
+  <!-- Ana İçerik Alanı -->
+  <main id="main-content" class="max-w-xl mx-auto px-4 pt-4 space-y-3"></main>
+
+  <!-- Yüzen Dinlenme Kronometresi -->
+  <div id="floating-timer" class="hidden fixed bottom-4 inset-x-4 z-40 max-w-xl mx-auto">
+    <div class="bg-[#111827]/95 backdrop-blur-xl border border-slate-700/90 rounded-2xl p-3 shadow-2xl flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="px-3 py-1.5 rounded-xl bg-slate-950 border border-emerald-500/40 font-mono text-lg font-extrabold text-emerald-400 tracking-tight" id="timer-display">
+          01:30
+        </div>
+        <div class="truncate">
+          <div id="timer-title" class="text-xs font-semibold text-slate-200 truncate">Dinlenme</div>
+          <div class="flex items-center gap-1.5 mt-1">
+            <button onclick="adjustTimer(-15)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[11px] text-slate-300 active:scale-95">-15s</button>
+            <button onclick="adjustTimer(15)" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono text-[11px] text-slate-300 active:scale-95">+15s</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <button id="timer-pause-btn" onclick="toggleTimerPause()" class="px-2.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition active:scale-95">
+          Duraklat
+        </button>
+        <button onclick="restartCurrentTimer()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition active:scale-95" title="Sıfırla">
+          Sıfırla
+        </button>
+        <button onclick="closeTimer()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition active:scale-95" title="Kapat">
+          ✕
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Geri Yükleme (JSON Import) Modalı -->
+  <div id="restore-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#111827] border border-slate-800 rounded-2xl p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Yedek Veriyi Geri Yükle (JSON)</h3>
+        <button onclick="closeRestoreModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-400">Daha önce kopyaladığınız JSON yedek metnini aşağıya yapıştırın:</p>
+      <textarea id="restore-input" rows="4" placeholder='{"records":{...}}' class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-emerald-400"></textarea>
+      <div id="restore-status" class="text-xs font-semibold text-rose-400 hidden"></div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeRestoreModal()" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300">İptal</button>
+        <button onclick="applyRestoreBackup()" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold">Yükle ve Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. HAFTALIK PROGRAM VERİSİ (7 Günlük Tam Split)
+    // =========================================================================
+    const SPLIT_DATA = [
+      {
+        id: 'mon',
+        tabTop: 'Pzt',
+        tabSub: 'Lower A',
+        title: 'Pazartesi — Lower A',
+        subtitle: 'Quad & Posterior Chain Güç + Core',
+        type: 'workout',
+        exercises: [
+          {
+            id: 'mon_1',
+            name: 'Standing Leg Curl',
+            spec: '3 × 10–12 | 90 sn | RIR 1–2',
+            rest: 90,
+            cue: 'Hamstring ile başlayarak diz arkasına kan pompalar, dizi korur.'
+          },
+          {
+            id: 'mon_2',
+            name: 'Leg Press (Low-Mid Stance)',
+            spec: '4 × 6–8 | 150–180 sn | RIR 2',
+            rest: 150,
+            cue: 'Alt-orta ayak yerleşimi, alt noktada 1 sn pause; tendon sekmesi yok.'
+          },
+          {
+            id: 'mon_3',
+            name: 'Barbell Romanian Deadlift (RDL)',
+            spec: '3 × 6–8 | 150–180 sn | RIR 2',
+            rest: 150,
+            cue: 'Dizler 15–20° sabit, kalçayı geriye iterek uzun boyda gerilim.'
+          },
+          {
+            id: 'mon_4',
+            name: 'Leg Extension',
+            spec: '3 × 12–15 | 90 sn | RIR 1',
+            rest: 90,
+            cue: 'Rectus femoris tepe kasılması; kontrollü tempo.'
+          },
+          {
+            id: 'mon_5',
+            name: 'Leg Press Calf Raise',
+            spec: '4 × 10–12 | 90 sn | RIR 1',
+            rest: 90,
+            cue: 'Diz düz, en altta 2 sn tam dorsiflexion esnemesi.'
+          },
+          {
+            id: 'mon_6',
+            name: 'Dead Bug (Controlled Range)',
+            spec: '3 × 8–10 / taraf | 60 sn | Core',
+            rest: 60,
+            cue: 'Bacağı yere 25–30 cm kalaya kadar indir; alt açıdaki tık hissinden kaçın.'
+          }
+        ]
+      },
+      {
+        id: 'tue',
+        tabTop: 'Sal',
+        tabSub: 'Upper A',
+        title: 'Salı — Upper A',
+        subtitle: 'Kuvvet & Temel İtiş-Çekiş + Arka Omuz & Rotasyon',
+        type: 'workout',
+        exercises: [
+          {
+            id: 'tue_1',
+            name: 'Smith Machine Incline Press (30°)',
+            spec: '4 × 6–8 | 150–180 sn | RIR 1–2',
+            rest: 150,
+            cue: '30° eğim üst göğse odaklanır, ray stabilitesiyle tam yüklenme.'
+          },
+          {
+            id: 'tue_2',
+            name: 'Neutral-Grip Lat Pulldown',
+            spec: '4 × 6–8 | 150 sn | RIR 1–2',
+            rest: 150,
+            cue: "Scapular plane'de güvenli omuz açısı, dirsekleri gövdeye çek."
+          },
+          {
+            id: 'tue_3',
+            name: 'Flat Dumbbell Bench Press',
+            spec: '3 × 8–10 | 120 sn | RIR 1',
+            rest: 120,
+            cue: 'Doğal adduction ve derin esneme, sağ-sol kuvvet dengesi.'
+          },
+          {
+            id: 'tue_4',
+            name: 'Chest-Supported T-Bar / Machine Row',
+            spec: '3 × 8–10 | 120 sn | RIR 1',
+            rest: 120,
+            cue: 'Dirsekler 45–60° açık, bel yorgunluğu olmadan üst sırt hacmi.'
+          },
+          {
+            id: 'tue_5',
+            name: 'Dumbbell or Machine Lateral Raise',
+            spec: '3 × 10–12 | 75 sn | RIR 1',
+            rest: 75,
+            cue: '30° scapular plane açısında kaldırma, omuz sıkışmasını önler.'
+          },
+          {
+            id: 'tue_6',
+            name: 'Rope Face Pull',
+            spec: '3 × 12–15 | 60 sn | RIR 1',
+            rest: 60,
+            cue: 'Arka omuz ve dış rotasyon dengesi; omuz sağlığı ve postür desteği.'
+          },
+          {
+            id: 'tue_7',
+            name: 'EZ-Bar Preacher Curl',
+            spec: '3 × 8–10 | 75 sn | RIR 1',
+            rest: 75,
+            cue: 'Omuz hafif fleksiyonda sabit, alt-orta açıda maksimum biceps direnci.'
+          },
+          {
+            id: 'tue_8',
+            name: 'Close-Grip Smith Press (or Dip Machine)',
+            spec: '3 × 8–10 | 90 sn | RIR 1',
+            rest: 90,
+            cue: 'Dirsekler gövdeye yakın, ağır mekanik triceps yüklemesi.'
+          },
+          {
+            id: 'tue_9',
+            name: 'Cable Woodchopper (Shoulder-Height)',
+            spec: '3 × 10–12 / taraf | 60 sn | Rotasyon',
+            rest: 60,
+            cue: 'Ani savurma yok, kontrollü kalça-gövde rotasyon transferi.'
+          }
+        ]
+      },
+      {
+        id: 'wed',
+        tabTop: 'Çar',
+        tabSub: 'Off / Cond.',
+        title: 'Çarşamba — Off / Conditioning',
+        subtitle: '4 Tur Devre veya Tam Dinlenme',
+        type: 'conditioning',
+        infoBanner: 'Toparlanma durumuna göre Tam Off seçebilir veya 5 istasyonu 4 tur (istasyon geçişi 15–20 sn, tur sonu 75–90 sn dinlenme) uygulayabilirsin.',
+        exercises: [
+          {
+            id: 'wed_1',
+            name: 'Concept 2 Row',
+            spec: '4 Tur × 250–300 m | Tur sonu 75–90 sn',
+            rest: 80,
+            cue: 'Kontrollü yüksek tempo (24–26 spm), diz dostu kardiyo.'
+          },
+          {
+            id: 'wed_2',
+            name: 'Kettlebell Swing / Battle Rope',
+            spec: '4 Tur × 12–15 tekrar veya 20 sn | Geçiş 15–20 sn',
+            rest: 20,
+            cue: 'Turlara göre dönüşümlü patlayıcı hip hinge veya halat dalgası.'
+          },
+          {
+            id: 'wed_3',
+            name: 'Medicine Ball Overhead / Rotational Slam',
+            spec: '4 Tur × 8–10 tekrar veya 6+6 | Geçiş 15–20 sn',
+            rest: 20,
+            cue: 'Gövde patlayıcılığı ve rotasyonel güç aktarımı.'
+          },
+          {
+            id: 'wed_4',
+            name: 'Strict Pull-Up or Parallel Bar Dips',
+            spec: '4 Tur × 3–4 tekrar | 2 RIR',
+            rest: 20,
+            cue: 'Tükeniş yok, nizami form; omuz/dirsek güvenliği öncelikli.'
+          },
+          {
+            id: 'wed_5',
+            name: "Heavy Farmer's Carry",
+            spec: '4 Tur × 30 m | Tur sonu 75–90 sn dinlen',
+            rest: 85,
+            cue: 'Dik postür, omuzlar geride, kavrama ve lateral core stabilitesi.'
+          }
+        ]
+      },
+      {
+        id: 'thu',
+        tabTop: 'Per',
+        tabSub: 'Lower B',
+        title: 'Perşembe — Lower B',
+        subtitle: 'Posterior Chain, Unilateral & Core',
+        type: 'workout',
+        exercises: [
+          {
+            id: 'thu_1',
+            name: 'Hack Squat (or Pendulum Squat)',
+            spec: '3 × 8–10 | 150 sn | RIR 1–2',
+            rest: 150,
+            cue: 'Sırt pedi destekli, uzun kas boyunda (lengthened) quad hipertrofisi.'
+          },
+          {
+            id: 'thu_2',
+            name: 'Dumbbell Leg Curl (Prone on Bench)',
+            spec: '3 × 10–12 | 90 sn | RIR 1',
+            rest: 90,
+            cue: 'Kalça ekstansiyonda hamstring tepe kasılması (shortened position).'
+          },
+          {
+            id: 'thu_3',
+            name: '45° Hyperextension (Glute/Hamstring Bias)',
+            spec: '3 × 10–12 | 90 sn | RIR 1',
+            rest: 90,
+            cue: 'Üst sırt hafif yuvarlak, itişi kalça ve hamstringden başlat.'
+          },
+          {
+            id: 'thu_4',
+            name: 'Smith Machine Bulgarian Split Squat (Low Step)',
+            spec: '2 × 10–12 / bacak | 90 sn | RIR 2',
+            rest: 90,
+            cue: 'Alçak step (15–20 cm) ve Smith stabilitesiyle tek bacak kontrolü.'
+          },
+          {
+            id: 'thu_5',
+            name: 'Low-Box Step-Up (Controlled)',
+            spec: '2 × 10–12 / bacak | 75 sn | RIR 2',
+            rest: 75,
+            cue: 'Düşük kutu, diz aşırı öne taşmadan düşük riskli unilateral destek.'
+          },
+          {
+            id: 'thu_6',
+            name: 'Seated Calf Raise',
+            spec: '4 × 12–15 | 60 sn | RIR 1',
+            rest: 60,
+            cue: 'Diz 90° bükülü pozisyonda soleus kasını izole eder.'
+          },
+          {
+            id: 'thu_7',
+            name: 'Seated Ab Crunch Machine',
+            spec: '3 × 12–15 | 60 sn | Core',
+            rest: 60,
+            cue: 'Kalça sabit, göğüs kafesini pelvise yuvarlayarak spinal flexion.'
+          }
+        ]
+      },
+      {
+        id: 'fri',
+        tabTop: 'Cum',
+        tabSub: 'Upper B',
+        title: 'Cuma — Upper B',
+        subtitle: 'Lengthened Hipertrofi, V-Shape & Kol',
+        type: 'workout',
+        infoBanner: "Cumartesi Tenis öncesi omuz ve triceps hareketlerinde RIR 1–2'yi muhafazakâr koru; ani savurma yapma.",
+        exercises: [
+          {
+            id: 'fri_1',
+            name: 'Incline Chest Press Machine',
+            spec: '3 × 10–12 | 120 sn | RIR 1–2',
+            rest: 120,
+            cue: 'Üst göğüse sabit gerilim ve metabolik hacim.'
+          },
+          {
+            id: 'fri_2',
+            name: 'Cable Fly (Low-to-High or Mid)',
+            spec: '2 × 12–15 | 75 sn | RIR 1–2',
+            rest: 75,
+            cue: 'Kolların tam açık ve tam kapalı uç noktalarında kesintisiz gerilim.'
+          },
+          {
+            id: 'fri_3',
+            name: 'Single-Arm Iliac Cable Pulldown (60–70° Bench)',
+            spec: '3 × 10–12 / kol | 90 sn | RIR 1–2',
+            rest: 90,
+            cue: 'Göğüs eğimli sehpaya dayalı, dirseği arka cebe çekerek lat hizalaması.'
+          },
+          {
+            id: 'fri_4',
+            name: 'Seated Cable Row (Close Neutral Grip)',
+            spec: '3 × 10–12 | 90 sn | RIR 1–2',
+            rest: 90,
+            cue: 'Gövde dik, kontrollü protraction/retraction ile mid-back kalınlığı.'
+          },
+          {
+            id: 'fri_5',
+            name: 'Behind-the-Back Cable Lateral Raise',
+            spec: '3 × 12–15 | 60 sn | RIR 1',
+            rest: 60,
+            cue: 'En alt noktada bile yan omuzda yüksek mekanik gerilim.'
+          },
+          {
+            id: 'fri_6',
+            name: 'Reverse Pec Deck (Rear Delt Fly)',
+            spec: '3 × 12–15 | 60 sn | RIR 1',
+            rest: 60,
+            cue: 'Kürek kemiklerini vurmadan sadece yatay abdüksiyon ile arka omuz.'
+          },
+          {
+            id: 'fri_7',
+            name: 'Incline Dumbbell Curl (45–60°) or Bayesian Curl',
+            spec: '3 × 10–12 | 60 sn | RIR 1',
+            rest: 60,
+            cue: 'Omuz gövde arkasında biceps uzun başı tam gerilimde.'
+          },
+          {
+            id: 'fri_8',
+            name: 'Overhead Cable Triceps Extension',
+            spec: '3 × 10–12 | 60 sn | RIR 1–2',
+            rest: 60,
+            cue: 'Triceps uzun başı hipertrofisi; ani savurma yapma, omuzu koru.'
+          },
+          {
+            id: 'fri_9',
+            name: 'Pallof Press (Cable Anti-Rotation)',
+            spec: '3 × 10–12 / taraf | 45–60 sn | Core',
+            rest: 50,
+            cue: 'Cumartesi tenisi öncesi gövde ve bel hattını kilitleyen anti-rotasyon.'
+          }
+        ]
+      },
+      {
+        id: 'sat',
+        tabTop: 'Cmt',
+        tabSub: 'Tennis',
+        title: 'Cumartesi — Tennis',
+        subtitle: 'Maç & Kort Performansı + Maç Öncesi Isınma Rehberi',
+        type: 'tennis'
+      },
+      {
+        id: 'sun',
+        tabTop: 'Paz',
+        tabSub: 'Off',
+        title: 'Pazar — Off',
+        subtitle: 'Tam Dinlenme & Toparlanma',
+        type: 'off',
+        recoveryText: 'Maç sonrası ek yükleme kesinlikle yok. Yeterli protein, bol hidrasyon ve kaliteli uykuyla merkezi sinir sistemini ve eklemleri onar; Pazartesi Lower A seansına tamamen taze gir.'
+      }
+    ];
+
+    const WEEKLY_VOLUME = [
+      { muscle: 'Göğüs', sets: 12 },
+      { muscle: 'Sırt (Lat + Upper Back)', sets: 13 },
+      { muscle: 'Yan Omuz', sets: 6 },
+      { muscle: 'Arka Omuz', sets: 6 },
+      { muscle: 'Biceps', sets: 6 },
+      { muscle: 'Triceps', sets: 6 },
+      { muscle: 'Quad', sets: 9 },
+      { muscle: 'Hamstring & Glute', sets: 12 },
+      { muscle: 'Unilateral Ek', sets: 2 },
+      { muscle: 'Calf', sets: 8 },
+      { muscle: 'Core & Rotasyon', sets: 12 }
+    ];
+
+    // =========================================================================
+    // 2. DURUM YÖNETİMİ (LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'cihan_workout_tracker_v7_state';
+    let state = loadState();
+
+    // Haftanın gününü otomatik seç (Pzt=0 ... Paz=6)
+    const jsDay = new Date().getDay();
+    const todayIdx = jsDay === 0 ? 6 : jsDay - 1;
+    let activeIdx = todayIdx;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            records: parsed.records || {},
+            completed: parsed.completed || {},
+            tennis: parsed.tennis || { warmupHip: false, warmupScap: false, warmupRot: false, warmupSplit: false, duration: '', notes: '' }
+          };
+        }
+      } catch (e) {}
+      return {
+        records: {},
+        completed: {},
+        tennis: { warmupHip: false, warmupScap: false, warmupRot: false, warmupSplit: false, duration: '', notes: '' }
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function getRecord(exId) {
+      if (!state.records[exId]) {
+        state.records[exId] = { w: '', r: '', savedText: '' };
+      }
+      return state.records[exId];
+    }
+
+    // =========================================================================
+    // 3. DİNAMİK 1 MART 2027 GERİ SAYIMI
+    // =========================================================================
+    function renderCountdown() {
+      const now = new Date();
+      const target = new Date('2027-03-01T00:00:00');
+      const diffMs = Math.max(0, target.getTime() - now.getTime());
+      const totalDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const weeks = Math.floor(totalDays / 7);
+      const days = totalDays % 7;
+
+      const badge = document.getElementById('block-countdown');
+      if (badge) {
+        badge.textContent = `1 Mart 2027 Kalori Açığı Fazına Kalan: ${weeks} Hafta ${days} Gün`;
+      }
+    }
+
+    // =========================================================================
+    // 4. WEB AUDIO BİP & YÜZEN DİNLENME KRONOMETRESİ
+    // =========================================================================
+    let timerInterval = null;
+    let remainingSec = 0;
+    let initialSec = 0;
+    let currentTimerLabel = 'Dinlenme';
+    let isPaused = false;
+
+    function playBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [880, 1174.66, 1318.5].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.14);
+          gain.gain.setValueAtTime(0.001, now + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.28, now + i * 0.14 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.32);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.14);
+          osc.stop(now + i * 0.14 + 0.34);
+        });
+      } catch (e) {}
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function startRestTimer(seconds, label) {
+      clearInterval(timerInterval);
+      initialSec = seconds;
+      remainingSec = seconds;
+      currentTimerLabel = label;
+      isPaused = false;
+
+      const box = document.getElementById('floating-timer');
+      const titleEl = document.getElementById('timer-title');
+      const pauseBtn = document.getElementById('timer-pause-btn');
+
+      box.classList.remove('hidden');
+      titleEl.textContent = label;
+      pauseBtn.textContent = 'Duraklat';
+      pauseBtn.className = 'px-2.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition active:scale-95';
+      document.getElementById('timer-display').textContent = formatTime(remainingSec);
+
+      runTimerLoop();
+    }
+
+    function runTimerLoop() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (isPaused) return;
+        if (remainingSec > 0) {
+          remainingSec--;
+          document.getElementById('timer-display').textContent = formatTime(remainingSec);
+        } else {
+          clearInterval(timerInterval);
+          document.getElementById('timer-title').textContent = 'Süre Doldu! Yeni Sete Gir';
+          playBeep();
+        }
+      }, 1000);
+    }
+
+    function adjustTimer(delta) {
+      remainingSec = Math.max(0, remainingSec + delta);
+      document.getElementById('timer-display').textContent = formatTime(remainingSec);
+    }
+
+    function toggleTimerPause() {
+      isPaused = !isPaused;
+      const pauseBtn = document.getElementById('timer-pause-btn');
+      if (isPaused) {
+        pauseBtn.textContent = 'Devam';
+        pauseBtn.className = 'px-2.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition active:scale-95';
+      } else {
+        pauseBtn.textContent = 'Duraklat';
+        pauseBtn.className = 'px-2.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition active:scale-95';
+        runTimerLoop();
+      }
+    }
+
+    function restartCurrentTimer() {
+      if (initialSec > 0) {
+        startRestTimer(initialSec, currentTimerLabel);
+      }
+    }
+
+    function closeTimer() {
+      clearInterval(timerInterval);
+      remainingSec = 0;
+      isPaused = false;
+      document.getElementById('floating-timer').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 5. EKRAN ÇİZİMİ (RENDER)
+    // =========================================================================
+    function renderTabs() {
+      const nav = document.getElementById('day-tabs');
+      nav.innerHTML = SPLIT_DATA.map((d, idx) => {
+        const active = idx === activeIdx;
+        const isToday = idx === todayIdx;
+        return `
+          <button onclick="selectDay(${idx})"
+            class="relative flex-shrink-0 px-3 py-2 rounded-xl transition active:scale-95 flex flex-col items-center min-w-[66px] ${
+              active
+                ? 'bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20'
+                : 'bg-[#111827] text-slate-400 hover:text-slate-200 border border-slate-800'
+            }">
+            <span class="text-xs font-extrabold leading-none">${d.tabTop}</span>
+            <span class="text-[10px] mt-1 leading-none ${active ? 'text-slate-900 font-semibold' : 'text-slate-500'}">${d.tabSub}</span>
+            ${isToday ? `<span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${active ? 'bg-slate-950' : 'bg-emerald-400'}"></span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectDay(idx) {
+      activeIdx = idx;
+      renderTabs();
+      renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    function renderExerciseCard(ex, index, dayId) {
+      const rec = getRecord(ex.id);
+      const isDone = !!(state.completed[dayId] && state.completed[dayId][ex.id]);
+
+      return `
+        <article class="rounded-2xl p-3.5 transition border ${
+          isDone
+            ? 'bg-[#0D1714] border-emerald-500/40 opacity-80'
+            : 'bg-[#111827] border-slate-800/90'
+        }">
+          <!-- Üst Satır: Hareket Adı + Tamamlandı Butonu -->
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-start gap-2">
+                <span class="font-mono text-xs font-bold text-slate-500 mt-0.5">${index + 1}.</span>
+                <h3 class="text-[15px] font-bold text-white leading-snug ${isDone ? 'line-through decoration-emerald-500/70 text-slate-300' : ''}">
+                  ${ex.name}
+                </h3>
+              </div>
+              <div class="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] font-semibold text-emerald-400">
+                ${ex.spec}
+              </div>
+            </div>
+
+            <button onclick="toggleComplete('${dayId}', '${ex.id}')"
+              class="flex-shrink-0 px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition active:scale-95 ${
+                isDone
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                  : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:border-slate-600'
+              }">
+              <span>${isDone ? '✓' : '○'}</span>
+              <span>Tamamlandı</span>
+            </button>
+          </div>
+
+          <!-- Tek Satır Biyomekanik / Form İpucu -->
+          <p class="mt-2.5 text-xs text-slate-300 leading-relaxed">
+            ${ex.cue}
+          </p>
+
+          <!-- Alt Tek Satır Kayıt & Dinlenme Çubuğu -->
+          <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <input id="w_${ex.id}" type="number" step="0.5" inputmode="decimal" placeholder="kg"
+                value="${rec.w || ''}"
+                class="w-16 py-2 px-2 rounded-xl bg-slate-950 border border-slate-800 text-center font-mono text-xs font-bold text-white placeholder-slate-600 focus:outline-none focus:border-emerald-400" />
+              <span class="text-slate-600 font-mono text-xs">×</span>
+              <input id="r_${ex.id}" type="number" inputmode="numeric" placeholder="tekrar"
+                value="${rec.r || ''}"
+                class="w-16 py-2 px-2 rounded-xl bg-slate-950 border border-slate-800 text-center font-mono text-xs font-bold text-white placeholder-slate-600 focus:outline-none focus:border-emerald-400" />
+              <button onclick="saveExerciseLog('${ex.id}')"
+                class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition active:scale-95">
+                Kaydet
+              </button>
+              <span id="badge_${ex.id}" class="${rec.savedText ? '' : 'hidden'} px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 font-mono text-[11px] font-semibold text-emerald-300">
+                ${rec.savedText || ''}
+              </span>
+            </div>
+
+            <button onclick="startRestTimer(${ex.rest}, '${escapeAttr(ex.name)}')"
+              class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs font-bold text-slate-200 transition active:scale-95">
+              Dinlen (${ex.rest}s)
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderMain() {
+      const day = SPLIT_DATA[activeIdx];
+      const main = document.getElementById('main-content');
+
+      let html = `
+        <div class="flex items-baseline justify-between px-0.5 pt-0.5">
+          <div>
+            <h2 class="text-lg font-extrabold text-white tracking-tight">${day.title}</h2>
+            <p class="text-xs text-slate-400 mt-0.5">${day.subtitle}</p>
+          </div>
+        </div>
+      `;
+
+      // A) Ağırlık Günleri (Pzt, Sal, Per, Cum)
+      if (day.type === 'workout') {
+        if (day.infoBanner) {
+          html += `
+            <div class="rounded-2xl bg-sky-500/10 border border-sky-500/25 p-3.5 text-xs text-sky-200 leading-relaxed">
+              <span class="font-bold text-sky-300">Tenis Öncesi Koruma Notu:</span> ${day.infoBanner}
+            </div>
+          `;
+        }
+        day.exercises.forEach((ex, idx) => {
+          html += renderExerciseCard(ex, idx, day.id);
+        });
+      }
+
+      // B) Çarşamba (Off veya Conditioning Stations)
+      if (day.type === 'conditioning') {
+        const isOffDone = !!(state.completed[day.id] && state.completed[day.id]['wed_off']);
+        html += `
+          <div class="rounded-2xl bg-amber-500/10 border border-amber-500/25 p-3.5 text-xs text-amber-200 leading-relaxed">
+            ${day.infoBanner}
+          </div>
+
+          <article class="rounded-2xl p-3.5 border transition flex items-center justify-between gap-3 ${
+            isOffDone ? 'bg-[#0D1714] border-emerald-500/40 opacity-80' : 'bg-[#111827] border-slate-800/90'
+          }">
+            <div>
+              <h3 class="text-sm font-bold text-white">Bugün Tam Dinlenme (Off) Seçildi</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Ekstra yorgunluk varsa istasyonları atlayıp tam dinlenme uygula.</p>
+            </div>
+            <button onclick="toggleComplete('${day.id}', 'wed_off')"
+              class="flex-shrink-0 px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition active:scale-95 ${
+                isOffDone
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                  : 'bg-slate-900 text-slate-300 border-slate-700/80'
+              }">
+              <span>${isOffDone ? '✓' : '○'}</span>
+              <span>Tam Off</span>
+            </button>
+          </article>
+        `;
+        day.exercises.forEach((ex, idx) => {
+          html += renderExerciseCard(ex, idx, day.id);
+        });
+      }
+
+      // C) Pazar (Off — Tam Dinlenme)
+      if (day.type === 'off') {
+        const isDone = !!(state.completed[day.id] && state.completed[day.id]['sun_rest']);
+        html += `
+          <article class="rounded-2xl p-4 border transition ${
+            isDone ? 'bg-[#0D1714] border-emerald-500/40 opacity-85' : 'bg-[#111827] border-slate-800'
+          }">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-[15px] font-bold text-white">Complete Rest &amp; Recovery</h3>
+                <div class="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] font-semibold text-emerald-400">
+                  Tam Gün | Ek Yükleme Yok
+                </div>
+              </div>
+              <button onclick="toggleComplete('${day.id}', 'sun_rest')"
+                class="flex-shrink-0 px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition active:scale-95 ${
+                  isDone
+                    ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                    : 'bg-slate-900 text-slate-300 border-slate-700/80'
+                }">
+                <span>${isDone ? '✓' : '○'}</span>
+                <span>Tamamlandı</span>
+              </button>
+            </div>
+            <p class="mt-3 text-xs text-slate-300 leading-relaxed">
+              ${day.recoveryText}
+            </p>
+          </article>
+        `;
+      }
+
+      // D) Cumartesi (Tennis — Maç & Kort Performansı)
+      if (day.type === 'tennis') {
+        const isDone = !!(state.completed[day.id] && state.completed[day.id]['sat_match']);
+        const t = state.tennis || { warmupHip: false, warmupScap: false, warmupRot: false, warmupSplit: false, duration: '', notes: '' };
+
+        html += `
+          <article class="rounded-2xl p-4 border space-y-3.5 transition ${
+            isDone ? 'bg-[#0D1714] border-emerald-500/40' : 'bg-[#111827] border-slate-800'
+          }">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-[15px] font-bold text-white">Match Play / Court Performance</h3>
+                <div class="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-950 border border-slate-800 font-mono text-[11px] font-semibold text-emerald-400">
+                  60–90 dk | Kort Performansı
+                </div>
+              </div>
+              <button onclick="toggleComplete('${day.id}', 'sat_match')"
+                class="flex-shrink-0 px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition active:scale-95 ${
+                  isDone
+                    ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                    : 'bg-slate-900 text-slate-300 border-slate-700/80'
+                }">
+                <span>${isDone ? '✓' : '○'}</span>
+                <span>Tamamlandı</span>
+              </button>
+            </div>
+
+            <!-- Maç Öncesi Dinamik Isınma Kontrol Listesi -->
+            <div class="space-y-2 pt-1">
+              <div class="text-xs font-bold text-slate-200">Maç Öncesi Isınma Rehberi (6–8 dk)</div>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                <input type="checkbox" ${t.warmupHip ? 'checked' : ''} onchange="updateTennisField('warmupHip', this.checked)"
+                  class="w-4 h-4 accent-emerald-500 rounded" />
+                <span class="text-xs text-slate-300">Kalça aktivasyonu &amp; dinamik adductor/hamstring açma (2–3 dk)</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                <input type="checkbox" ${t.warmupScap ? 'checked' : ''} onchange="updateTennisField('warmupScap', this.checked)"
+                  class="w-4 h-4 accent-emerald-500 rounded" />
+                <span class="text-xs text-slate-300">Scapular push-up &amp; kürek kemiği stabilizasyonu (1–2 dk)</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                <input type="checkbox" ${t.warmupRot ? 'checked' : ''} onchange="updateTennisField('warmupRot', this.checked)"
+                  class="w-4 h-4 accent-emerald-500 rounded" />
+                <span class="text-xs text-slate-300">Omuz dış rotasyon &amp; gövde rotasyon ısınması (2 dk)</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                <input type="checkbox" ${t.warmupSplit ? 'checked' : ''} onchange="updateTennisField('warmupSplit', this.checked)"
+                  class="w-4 h-4 accent-emerald-500 rounded" />
+                <span class="text-xs text-slate-300">Hafif tempo split-step &amp; yanal ayak işi aktivasyonu (2 dk)</span>
+              </label>
+            </div>
+
+            <!-- Maç Süresi & Notlar -->
+            <div class="space-y-2 pt-1">
+              <div class="flex items-center gap-2">
+                <input id="tennis-duration" type="text" placeholder="Maç süresi (Örn: 90 dk)"
+                  value="${escapeAttr(t.duration || '')}"
+                  class="flex-1 py-2 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-400" />
+                <button onclick="saveTennisDetails()"
+                  class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition active:scale-95">
+                  Kaydet
+                </button>
+              </div>
+              <textarea id="tennis-notes" rows="2" placeholder="Maç notu, kort temposu, omuz/diz hissi..."
+                class="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-400">${t.notes || ''}</textarea>
+              <div id="tennis-saved-msg" class="text-[11px] font-semibold text-emerald-400 hidden">Maç kaydı güncellendi.</div>
+            </div>
+
+            <!-- Pazar Off Hatırlatıcısı -->
+            <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-200 leading-relaxed">
+              <span class="font-bold text-emerald-300">Pazar Tam Off Avantajı:</span> Maç yoğun geçse bile yarın (Pazar) tam dinlenme günü olduğu için Pazartesi <strong>Lower A</strong> seansına diz ve kalça tazeliğiyle gireceksin.
+            </div>
+          </article>
+        `;
+      }
+
+      // E) Alt Araçlar: Haftalık Direkt Set Özeti (102 Set) + Yedekle / Geri Yükle / Bugünü Sıfırla
+      html += `
+        <details class="rounded-2xl bg-[#111827] border border-slate-800/90 overflow-hidden mt-4">
+          <summary class="px-4 py-3 text-xs font-bold text-slate-200 cursor-pointer flex items-center justify-between select-none">
+            <span>Haftalık Direkt Set Özeti (102 Set)</span>
+            <span class="font-mono text-[11px] text-emerald-400">Aç / Kapat</span>
+          </summary>
+          <div class="px-4 pb-3.5 pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2">
+            ${WEEKLY_VOLUME.map(v => `
+              <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800/80">
+                <span class="text-xs text-slate-300 truncate pr-1">${v.muscle}</span>
+                <span class="font-mono text-xs font-bold text-emerald-400 flex-shrink-0">${v.sets} set</span>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+
+        <footer class="pt-2 pb-4 space-y-2">
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="exportBackup()"
+              class="py-2.5 px-2 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-800 text-[11px] font-bold text-slate-200 transition active:scale-95">
+              Yedekle (JSON)
+            </button>
+            <button onclick="openRestoreModal()"
+              class="py-2.5 px-2 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-800 text-[11px] font-bold text-slate-200 transition active:scale-95">
+              Geri Yükle
+            </button>
+            <button onclick="resetToday()"
+              class="py-2.5 px-2 rounded-xl bg-[#111827] hover:bg-rose-950/40 border border-slate-800 text-[11px] font-bold text-rose-400 transition active:scale-95">
+              Bugünü Sıfırla
+            </button>
+          </div>
+          <div id="footer-status" class="text-center text-[11px] font-semibold text-emerald-400 min-h-[16px]"></div>
+        </footer>
+      `;
+
+      main.innerHTML = html;
+    }
+
+    // =========================================================================
+    // 6. KULLANICI ETKİLEŞİMLERİ
+    // =========================================================================
+    function toggleComplete(dayId, itemId) {
+      if (!state.completed[dayId]) state.completed[dayId] = {};
+      state.completed[dayId][itemId] = !state.completed[dayId][itemId];
+      saveState();
+      renderMain();
+    }
+
+    function saveExerciseLog(exId) {
+      const wInput = document.getElementById(`w_${exId}`);
+      const rInput = document.getElementById(`r_${exId}`);
+      if (!wInput || !rInput) return;
+
+      const wVal = wInput.value.trim();
+      const rVal = rInput.value.trim();
+      const rec = getRecord(exId);
+
+      rec.w = wVal;
+      rec.r = rVal;
+      if (wVal || rVal) {
+        rec.savedText = `Son: ${wVal ? wVal + ' kg' : '-'} × ${rVal || '-'}`;
+      } else {
+        rec.savedText = '';
+      }
+
+      saveState();
+      const badge = document.getElementById(`badge_${exId}`);
+      if (badge) {
+        if (rec.savedText) {
+          badge.textContent = rec.savedText;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+    }
+
+    function updateTennisField(field, val) {
+      if (!state.tennis) state.tennis = {};
+      state.tennis[field] = val;
+      saveState();
+    }
+
+    function saveTennisDetails() {
+      if (!state.tennis) state.tennis = {};
+      const durEl = document.getElementById('tennis-duration');
+      const noteEl = document.getElementById('tennis-notes');
+      if (durEl) state.tennis.duration = durEl.value.trim();
+      if (noteEl) state.tennis.notes = noteEl.value.trim();
+      saveState();
+
+      const msg = document.getElementById('tennis-saved-msg');
+      if (msg) {
+        msg.classList.remove('hidden');
+        setTimeout(() => msg.classList.add('hidden'), 2200);
+      }
+    }
+
+    function exportBackup() {
+      const jsonStr = JSON.stringify(state);
+      const status = document.getElementById('footer-status');
+
+      // Panoya kopyala (execCommand iFrame uyumlu)
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = jsonStr;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+
+      // JSON dosyası olarak da indir
+      try {
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `cihan_workout_v7_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {}
+
+      if (status) {
+        status.textContent = 'JSON yedeği indirildi ve panoya kopyalandı.';
+        setTimeout(() => { status.textContent = ''; }, 3000);
+      }
+    }
+
+    function openRestoreModal() {
+      document.getElementById('restore-input').value = '';
+      document.getElementById('restore-status').classList.add('hidden');
+      document.getElementById('restore-modal').classList.remove('hidden');
+    }
+
+    function closeRestoreModal() {
+      document.getElementById('restore-modal').classList.add('hidden');
+    }
+
+    function applyRestoreBackup() {
+      const raw = document.getElementById('restore-input').value.trim();
+      const errEl = document.getElementById('restore-status');
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') throw new Error('Geçersiz format');
+        state = {
+          records: parsed.records || {},
+          completed: parsed.completed || {},
+          tennis: parsed.tennis || { warmupHip: false, warmupScap: false, warmupRot: false, warmupSplit: false, duration: '', notes: '' }
+        };
+        saveState();
+        closeRestoreModal();
+        renderMain();
+        const status = document.getElementById('footer-status');
+        if (status) {
+          status.textContent = 'Yedek başarıyla geri yüklendi.';
+          setTimeout(() => { status.textContent = ''; }, 3000);
+        }
+      } catch (e) {
+        errEl.textContent = 'Geçersiz JSON verisi. Lütfen yedek metnini eksiksiz yapıştırın.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    let resetDayPending = false;
+    function resetToday() {
+      const status = document.getElementById('footer-status');
+      const day = SPLIT_DATA[activeIdx];
+      if (!resetDayPending) {
+        resetDayPending = true;
+        if (status) status.textContent = `${day.tabTop} tamamlama işaretlerini sıfırlamak için tekrar dokun.`;
+        setTimeout(() => {
+          resetDayPending = false;
+          if (status) status.textContent = '';
+        }, 3000);
+        return;
+      }
+      resetDayPending = false;
+      state.completed[day.id] = {};
+      saveState();
+      renderMain();
+      const updatedStatus = document.getElementById('footer-status');
+      if (updatedStatus) {
+        updatedStatus.textContent = `${day.tabTop} tamamlama işaretleri sıfırlandı.`;
+        setTimeout(() => { updatedStatus.textContent = ''; }, 2500);
+      }
+    }
+
+    // Uygulamayı Başlat
+    renderCountdown();
+    renderTabs();
+    renderMain();
+  </script>
+</body>
+</html>
